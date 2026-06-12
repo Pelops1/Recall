@@ -118,6 +118,12 @@
     font-size:14px; font-weight:600; opacity:0; transition:opacity .25s; pointer-events:none; z-index:50;
   }
   .toast.show{opacity:1;}
+  .modal-overlay{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:100; padding:24px;}
+  .modal-overlay.show{display:flex;}
+  .modal{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:22px; max-width:340px; width:100%;}
+  .modal-msg{font-size:16px; line-height:1.5; margin-bottom:18px; text-align:center;}
+  .modal-btns{display:flex; gap:10px;}
+  .modal-btns .btn{flex:1;}
   .hint{font-size:12.5px; color:var(--muted); line-height:1.6; margin-top:8px;}
   code{background:var(--panel2); padding:1px 5px; border-radius:5px; font-size:12px;}
   h2.vh{font-size:16px; margin:0 0 14px;}
@@ -212,6 +218,16 @@ Another front;Another back;Another source"></textarea>
   <button data-view="import" onclick="switchView('import')"><span class="ic">📥</span>Import</button>
   <button data-view="stats" onclick="switchView('stats')"><span class="ic">📊</span>Stats</button>
 </nav>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-msg" id="modalMsg"></div>
+    <div class="modal-btns">
+      <button class="btn secondary" id="modalCancel">Cancel</button>
+      <button class="btn danger" id="modalOk">Delete</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -411,9 +427,10 @@ function cancelEdit(){
   switchView('browse');
 }
 function deleteCard(id){
-  if(!confirm('Delete this card?')) return;
-  deck = deck.filter(c => c.id !== id);
-  save(); refreshAll(); toast('Deleted');
+  confirmModal('Delete this card?', 'Delete', () => {
+    deck = deck.filter(c => c.id !== id);
+    save(); refreshAll(); toast('Deleted');
+  });
 }
 
 /* ---------- Import / Export ---------- */
@@ -458,8 +475,20 @@ function setNewLimit(){
   if (!isNaN(v) && v>=0){ settings.newPerDay = v; saveSettings(); toast('Saved'); }
 }
 function resetAll(){
-  if(!confirm('Delete ALL cards permanently? This cannot be undone.')) return;
-  deck = []; save(); refreshAll(); toast('All cards deleted');
+  confirmModal('Delete ALL cards permanently? This cannot be undone.', 'Delete all', () => {
+    deck = []; save(); refreshAll(); toast('All cards deleted');
+  });
+}
+function confirmModal(msg, okLabel, onOk){
+  const ov = document.getElementById('modalOverlay');
+  document.getElementById('modalMsg').textContent = msg;
+  const ok = document.getElementById('modalOk'), cancel = document.getElementById('modalCancel');
+  ok.textContent = okLabel || 'Delete';
+  ov.classList.add('show');
+  function cleanup(){ ov.classList.remove('show'); ok.onclick = null; cancel.onclick = null; }
+  ok.onclick = () => { cleanup(); onOk(); };
+  cancel.onclick = cleanup;
+  ov.onclick = e => { if (e.target === ov) cleanup(); };
 }
 
 /* ---------- Navigation & helpers ---------- */
