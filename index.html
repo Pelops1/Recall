@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recall">
+<meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Recall</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#2d333b;
+    --text:#e6edf3; --muted:#8b949e; --accent:#1f6feb; --accent2:#388bfd;
+    --again:#da3633; --hard:#9e6a03; --good:#238636; --easy:#1f6feb;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f6f8fa; --panel:#ffffff; --panel2:#eef1f5; --border:#d0d7de;
+      --text:#1f2328; --muted:#636c76;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    display:flex; flex-direction:column;
+    min-height:100vh; min-height:100dvh;
+    padding-top:env(safe-area-inset-top);
+  }
+  header{
+    padding:14px 18px 10px; text-align:center;
+    border-bottom:1px solid var(--border);
+    position:sticky; top:0; background:var(--bg); z-index:10;
+  }
+  header h1{margin:0; font-size:18px; font-weight:700; letter-spacing:.5px;}
+  header .sub{font-size:12px; color:var(--muted); margin-top:2px;}
+  main{flex:1; overflow-y:auto; padding:18px; -webkit-overflow-scrolling:touch;}
+  .view{display:none; max-width:680px; margin:0 auto;}
+  .view.active{display:block;}
+
+  /* Bottom tab bar */
+  nav{
+    display:flex; border-top:1px solid var(--border); background:var(--panel);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav button{
+    flex:1; background:none; border:none; color:var(--muted);
+    padding:9px 4px 7px; font-size:10.5px; font-weight:600;
+    display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer;
+  }
+  nav button .ic{font-size:19px; line-height:1;}
+  nav button.active{color:var(--accent2);}
+
+  /* Cards / panels */
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:18px; margin-bottom:14px;}
+  .flashcard{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:26px 22px; min-height:230px; display:flex; flex-direction:column;
+    justify-content:center; gap:16px; cursor:pointer;
+  }
+  .flashcard .label{font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); text-align:center;}
+  .flashcard .front{font-size:21px; font-weight:600; line-height:1.4; text-align:center;}
+  .flashcard .divider{height:1px; background:var(--border); margin:4px 0;}
+  .flashcard .back{font-size:17px; line-height:1.55; color:var(--text);}
+  .flashcard .back .src{display:block; margin-top:12px; font-size:13px; color:var(--muted); font-style:italic;}
+  .tap-hint{text-align:center; color:var(--muted); font-size:13px; margin-top:14px;}
+
+  /* Grade buttons */
+  .grades{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:16px;}
+  .grades button{
+    border:none; border-radius:11px; color:#fff; padding:13px 4px 9px;
+    font-size:14px; font-weight:700; cursor:pointer; display:flex; flex-direction:column; gap:2px; align-items:center;
+  }
+  .grades button .iv{font-size:11px; font-weight:500; opacity:.9;}
+  .g-again{background:var(--again);} .g-hard{background:var(--hard);}
+  .g-good{background:var(--good);} .g-easy{background:var(--easy);}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    background:var(--accent); color:#fff; border:none; border-radius:11px;
+    padding:12px 18px; font-size:15px; font-weight:600; cursor:pointer; width:100%;
+  }
+  .btn.secondary{background:var(--panel2); color:var(--text); border:1px solid var(--border);}
+  .btn.danger{background:var(--again);}
+  .btn-row{display:flex; gap:10px; margin-top:10px;}
+
+  label.fl{display:block; font-size:13px; color:var(--muted); margin:12px 0 5px; font-weight:600;}
+  textarea,input[type=text]{
+    width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:12px; font-size:16px; font-family:inherit; resize:vertical;
+  }
+  textarea{min-height:70px;}
+
+  .stat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .stat{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px 10px; text-align:center;}
+  .stat .n{font-size:26px; font-weight:800;}
+  .stat .l{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-top:3px;}
+  .stat.due .n{color:var(--accent2);}
+
+  .card-item{background:var(--panel); border:1px solid var(--border); border-radius:11px; padding:12px 14px; margin-bottom:9px;}
+  .card-item .q{font-weight:600; font-size:15px;}
+  .card-item .a{font-size:13px; color:var(--muted); margin-top:4px;}
+  .card-item .meta{font-size:11px; color:var(--muted); margin-top:7px; display:flex; gap:12px; flex-wrap:wrap;}
+  .card-item .actions{display:flex; gap:8px; margin-top:9px;}
+  .card-item .actions button{flex:1; font-size:13px; padding:7px; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--text); cursor:pointer;}
+  .card-item .actions button.del{color:var(--again); border-color:var(--again);}
+
+  .empty{text-align:center; color:var(--muted); padding:50px 20px; font-size:15px; line-height:1.6;}
+  .empty .big{font-size:42px; margin-bottom:10px;}
+  .toast{
+    position:fixed; bottom:78px; left:50%; transform:translateX(-50%);
+    background:var(--text); color:var(--bg); padding:10px 18px; border-radius:20px;
+    font-size:14px; font-weight:600; opacity:0; transition:opacity .25s; pointer-events:none; z-index:50;
+  }
+  .toast.show{opacity:1;}
+  .hint{font-size:12.5px; color:var(--muted); line-height:1.6; margin-top:8px;}
+  code{background:var(--panel2); padding:1px 5px; border-radius:5px; font-size:12px;}
+  h2.vh{font-size:16px; margin:0 0 14px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>RECALL</h1>
+  <div class="sub" id="deckSub">Spaced-repetition flashcards</div>
+</header>
+
+<main>
+  <!-- REVIEW -->
+  <section class="view active" id="view-review">
+    <div id="reviewArea"></div>
+  </section>
+
+  <!-- BROWSE -->
+  <section class="view" id="view-browse">
+    <h2 class="vh">All cards (<span id="browseCount">0</span>)</h2>
+    <input type="text" id="searchBox" placeholder="Search cards…" oninput="renderBrowse()" style="margin-bottom:14px;">
+    <div id="browseList"></div>
+  </section>
+
+  <!-- ADD -->
+  <section class="view" id="view-add">
+    <div class="panel">
+      <h2 class="vh" id="addTitle">Add a card</h2>
+      <label class="fl">Front (question / prompt)</label>
+      <textarea id="addFront" placeholder="e.g. What did the Constitutional Tribunal hold in K 34/15?"></textarea>
+      <label class="fl">Back (answer)</label>
+      <textarea id="addBack" placeholder="The answer."></textarea>
+      <label class="fl">Source (optional — shown in italics, for Chicago-style notes)</label>
+      <input type="text" id="addSource" placeholder="e.g. Trybunał Konstytucyjny, K 34/15, 3 Dec 2015.">
+      <div class="btn-row">
+        <button class="btn" onclick="saveCard()">Save card</button>
+      </div>
+      <button class="btn secondary" id="cancelEdit" style="margin-top:10px; display:none;" onclick="cancelEdit()">Cancel edit</button>
+    </div>
+  </section>
+
+  <!-- IMPORT -->
+  <section class="view" id="view-import">
+    <div class="panel">
+      <h2 class="vh">Import cards</h2>
+      <p class="hint">Paste cards below — one per line. Separate Front, Back and an optional Source with <b>tabs</b> or <b>semicolons</b>. Tabs are what you get pasting a column from a spreadsheet.</p>
+      <textarea id="importBox" style="min-height:160px;" placeholder="What is judicial review?&#9;Courts' power to assess statutes against the constitution.&#9;Optional source
+Another front;Another back;Another source"></textarea>
+      <label class="fl">Separator</label>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn secondary" id="sepTab" onclick="setSep('\t')">Tab</button>
+        <button class="btn secondary" id="sepSemi" onclick="setSep(';')">Semicolon</button>
+        <button class="btn secondary" id="sepComma" onclick="setSep(',')">Comma</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="doImport()">Import</button>
+      </div>
+      <div class="hint" id="importPreview"></div>
+    </div>
+    <div class="panel">
+      <h2 class="vh">Export / backup</h2>
+      <p class="hint">Download all cards as a tab-separated file (re-importable here, or into Anki itself).</p>
+      <button class="btn secondary" onclick="exportCards()">Download backup (.txt)</button>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="view" id="view-stats">
+    <h2 class="vh">Overview</h2>
+    <div class="stat-grid">
+      <div class="stat due"><div class="n" id="stDue">0</div><div class="l">Due now</div></div>
+      <div class="stat"><div class="n" id="stTotal">0</div><div class="l">Total</div></div>
+      <div class="stat"><div class="n" id="stNew">0</div><div class="l">New</div></div>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <h2 class="vh">Daily new-card limit</h2>
+      <p class="hint">How many never-seen cards to introduce per day.</p>
+      <input type="text" id="newLimit" inputmode="numeric" style="width:90px;" onchange="setNewLimit()">
+    </div>
+    <div class="panel">
+      <h2 class="vh">Danger zone</h2>
+      <button class="btn danger" onclick="resetAll()">Delete all cards</button>
+    </div>
+    <p class="hint" style="text-align:center;">Recall · personal spaced-repetition · data stored only on this device</p>
+  </section>
+</main>
+
+<nav>
+  <button class="active" data-view="review" onclick="switchView('review')"><span class="ic">📖</span>Review</button>
+  <button data-view="browse" onclick="switchView('browse')"><span class="ic">🗂️</span>Browse</button>
+  <button data-view="add" onclick="switchView('add')"><span class="ic">➕</span>Add</button>
+  <button data-view="import" onclick="switchView('import')"><span class="ic">📥</span>Import</button>
+  <button data-view="stats" onclick="switchView('stats')"><span class="ic">📊</span>Stats</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Storage ---------- */
+const KEY = 'recall.deck.v1';
+const SETKEY = 'recall.settings.v1';
+let deck = [];
+let settings = { newPerDay: 20, lastDay: '', newToday: 0 };
+
+function load(){
+  try { deck = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ deck = []; }
+  try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(SETKEY)) || {}); } catch(e){}
+  const today = new Date().toISOString().slice(0,10);
+  if (settings.lastDay !== today){ settings.lastDay = today; settings.newToday = 0; saveSettings(); }
+  if (deck.length === 0) seedSamples();
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(deck)); }
+function saveSettings(){ localStorage.setItem(SETKEY, JSON.stringify(settings)); }
+
+/* ---------- Card model & SM-2 ---------- */
+function newCard(front, back, source){
+  return {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,7),
+    front, back, source: source || '',
+    ease: 2.5, interval: 0, reps: 0,
+    due: 0,            // ms timestamp; 0 = new
+    created: Date.now()
+  };
+}
+const DAY = 86400000;
+
+// Anki-style four-button SM-2
+function grade(card, g){            // g: 'again' | 'hard' | 'good' | 'easy'
+  const now = Date.now();
+  if (g === 'again'){
+    card.reps = 0;
+    card.interval = 0;
+    card.ease = Math.max(1.3, card.ease - 0.20);
+    card.due = now + 60*1000;        // ~1 min, stays in this session
+  } else if (g === 'hard'){
+    card.ease = Math.max(1.3, card.ease - 0.15);
+    card.interval = card.reps === 0 ? 1 : Math.max(1, Math.round(card.interval * 1.2));
+    card.reps++;
+    card.due = now + card.interval * DAY;
+  } else if (g === 'good'){
+    if (card.reps === 0) card.interval = 1;
+    else if (card.reps === 1) card.interval = 4;
+    else card.interval = Math.round(card.interval * card.ease);
+    card.reps++;
+    card.due = now + card.interval * DAY;
+  } else if (g === 'easy'){
+    card.ease = card.ease + 0.15;
+    if (card.reps === 0) card.interval = 4;
+    else card.interval = Math.round(card.interval * card.ease * 1.3);
+    card.reps++;
+    card.due = now + card.interval * DAY;
+  }
+  save();
+}
+
+// Human-readable preview of the next interval for each button
+function previewInterval(card, g){
+  const c = JSON.parse(JSON.stringify(card));
+  if (g === 'again') return '<1m';
+  if (g === 'hard'){ const i = c.reps === 0 ? 1 : Math.max(1, Math.round(c.interval * 1.2)); return fmtDays(i); }
+  if (g === 'good'){ const i = c.reps === 0 ? 1 : (c.reps === 1 ? 4 : Math.round(c.interval * c.ease)); return fmtDays(i); }
+  if (g === 'easy'){ const i = c.reps === 0 ? 4 : Math.round(c.interval * (c.ease+0.15) * 1.3); return fmtDays(i); }
+}
+function fmtDays(d){ if (d < 1) return '<1d'; if (d < 30) return d+'d'; if (d < 365) return Math.round(d/30)+'mo'; return (d/365).toFixed(1)+'y'; }
+
+/* ---------- Queue ---------- */
+function dueCards(){
+  const now = Date.now();
+  const reviews = deck.filter(c => c.reps > 0 && c.due <= now);
+  const learning = deck.filter(c => c.reps === 0 && c.due > 0 && c.due <= now);
+  let news = deck.filter(c => c.reps === 0 && c.due === 0);
+  const room = Math.max(0, settings.newPerDay - settings.newToday);
+  news = news.slice(0, room);
+  return { reviews, learning, news, all: [...learning, ...reviews, ...news] };
+}
+
+/* ---------- Review UI ---------- */
+let current = null, showingBack = false;
+
+function renderReview(){
+  const area = document.getElementById('reviewArea');
+  const q = dueCards();
+  if (!current || !deck.find(c => c.id === current.id) || (current.due > Date.now() && !showingBack)){
+    current = q.all[0] || null;
+    showingBack = false;
+  }
+  if (!current){
+    area.innerHTML = `<div class="empty"><div class="big">✅</div>
+      ${deck.length === 0 ? 'No cards yet.<br>Add some from the <b>Add</b> tab,<br>or load a starter set below.' :
+      'All caught up.<br>No cards due right now.'}
+      ${deck.length === 0 ? '<div class="btn-row" style="margin-top:20px;"><button class="btn" onclick="switchView(\'add\')">Add a card</button></div>' : ''}
+      </div>`;
+    return;
+  }
+  const c = current;
+  const counts = `<div class="tap-hint">Due: ${q.reviews.length} review · ${q.learning.length} learning · ${q.news.length} new</div>`;
+  if (!showingBack){
+    area.innerHTML = `
+      <div class="flashcard" onclick="flip()">
+        <div class="label">Question</div>
+        <div class="front">${esc(c.front)}</div>
+      </div>
+      <button class="btn" onclick="flip()" style="margin-top:14px;">Show answer</button>
+      ${counts}`;
+  } else {
+    area.innerHTML = `
+      <div class="flashcard" onclick="flip()">
+        <div class="label">Question</div>
+        <div class="front">${esc(c.front)}</div>
+        <div class="divider"></div>
+        <div class="back">${esc(c.back)}${c.source ? `<span class="src">${esc(c.source)}</span>` : ''}</div>
+      </div>
+      <div class="grades">
+        <button class="g-again" onclick="answer('again')">Again<span class="iv">${previewInterval(c,'again')}</span></button>
+        <button class="g-hard"  onclick="answer('hard')">Hard<span class="iv">${previewInterval(c,'hard')}</span></button>
+        <button class="g-good"  onclick="answer('good')">Good<span class="iv">${previewInterval(c,'good')}</span></button>
+        <button class="g-easy"  onclick="answer('easy')">Easy<span class="iv">${previewInterval(c,'easy')}</span></button>
+      </div>
+      ${counts}`;
+  }
+}
+function flip(){ showingBack = true; renderReview(); }
+function answer(g){
+  const wasNew = current.reps === 0 && current.due === 0;
+  grade(current, g);
+  if (wasNew){ settings.newToday++; saveSettings(); }
+  current = null; showingBack = false;
+  renderReview();
+}
+
+/* ---------- Browse ---------- */
+function renderBrowse(){
+  const term = (document.getElementById('searchBox').value || '').toLowerCase();
+  document.getElementById('browseCount').textContent = deck.length;
+  const list = document.getElementById('browseList');
+  const items = deck.filter(c => !term || c.front.toLowerCase().includes(term) || c.back.toLowerCase().includes(term));
+  if (items.length === 0){ list.innerHTML = `<div class="empty">No cards${term?' match your search':''}.</div>`; return; }
+  list.innerHTML = items.map(c => {
+    const status = c.reps === 0 ? (c.due === 0 ? 'new' : 'learning') : 'review';
+    const next = c.due === 0 ? '—' : new Date(c.due).toLocaleDateString();
+    return `<div class="card-item">
+      <div class="q">${esc(c.front)}</div>
+      <div class="a">${esc(c.back)}</div>
+      <div class="meta"><span>${status}</span><span>next: ${next}</span><span>reps: ${c.reps}</span></div>
+      <div class="actions">
+        <button onclick="editCard('${c.id}')">Edit</button>
+        <button class="del" onclick="deleteCard('${c.id}')">Delete</button>
+      </div></div>`;
+  }).join('');
+}
+
+/* ---------- Add / Edit ---------- */
+let editingId = null;
+function saveCard(){
+  const f = document.getElementById('addFront').value.trim();
+  const b = document.getElementById('addBack').value.trim();
+  const s = document.getElementById('addSource').value.trim();
+  if (!f || !b){ toast('Front and back are both required'); return; }
+  if (editingId){
+    const c = deck.find(x => x.id === editingId);
+    c.front = f; c.back = b; c.source = s;
+    editingId = null;
+    document.getElementById('addTitle').textContent = 'Add a card';
+    document.getElementById('cancelEdit').style.display = 'none';
+    toast('Card updated');
+  } else {
+    deck.push(newCard(f,b,s));
+    toast('Card added');
+  }
+  save();
+  document.getElementById('addFront').value = '';
+  document.getElementById('addBack').value = '';
+  document.getElementById('addSource').value = '';
+  refreshAll();
+}
+function editCard(id){
+  const c = deck.find(x => x.id === id); if(!c) return;
+  editingId = id;
+  document.getElementById('addFront').value = c.front;
+  document.getElementById('addBack').value = c.back;
+  document.getElementById('addSource').value = c.source;
+  document.getElementById('addTitle').textContent = 'Edit card';
+  document.getElementById('cancelEdit').style.display = 'block';
+  switchView('add');
+}
+function cancelEdit(){
+  editingId = null;
+  document.getElementById('addFront').value='';document.getElementById('addBack').value='';document.getElementById('addSource').value='';
+  document.getElementById('addTitle').textContent = 'Add a card';
+  document.getElementById('cancelEdit').style.display = 'none';
+  switchView('browse');
+}
+function deleteCard(id){
+  if(!confirm('Delete this card?')) return;
+  deck = deck.filter(c => c.id !== id);
+  save(); refreshAll(); toast('Deleted');
+}
+
+/* ---------- Import / Export ---------- */
+let sep = '\t';
+function setSep(s){ sep = s; ['Tab','Semi','Comma'].forEach(x=>document.getElementById('sep'+x).classList.remove('btn'));
+  // visual: just toast which is active
+  toast('Separator: ' + (s==='\t'?'Tab':s===';'?'Semicolon':'Comma'));
+}
+function doImport(){
+  const raw = document.getElementById('importBox').value;
+  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  let added = 0;
+  for (const line of lines){
+    const parts = line.split(sep);
+    const f = (parts[0]||'').trim(), b = (parts[1]||'').trim(), s = (parts[2]||'').trim();
+    if (f && b){ deck.push(newCard(f,b,s)); added++; }
+  }
+  save(); refreshAll();
+  document.getElementById('importBox').value = '';
+  toast(added ? `Imported ${added} card${added>1?'s':''}` : 'Nothing imported — check the separator');
+}
+function exportCards(){
+  const text = deck.map(c => [c.front, c.back, c.source].join('\t')).join('\n');
+  const blob = new Blob([text], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'recall-backup.txt';
+  a.click();
+  toast('Backup downloaded');
+}
+
+/* ---------- Stats / settings ---------- */
+function renderStats(){
+  const q = dueCards();
+  document.getElementById('stDue').textContent = q.all.length;
+  document.getElementById('stTotal').textContent = deck.length;
+  document.getElementById('stNew').textContent = deck.filter(c=>c.reps===0 && c.due===0).length;
+  document.getElementById('newLimit').value = settings.newPerDay;
+}
+function setNewLimit(){
+  const v = parseInt(document.getElementById('newLimit').value,10);
+  if (!isNaN(v) && v>=0){ settings.newPerDay = v; saveSettings(); toast('Saved'); }
+}
+function resetAll(){
+  if(!confirm('Delete ALL cards permanently? This cannot be undone.')) return;
+  deck = []; save(); refreshAll(); toast('All cards deleted');
+}
+
+/* ---------- Navigation & helpers ---------- */
+function switchView(v){
+  document.querySelectorAll('.view').forEach(s=>s.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===v));
+  refreshAll();
+  document.querySelector('main').scrollTop = 0;
+}
+function refreshAll(){
+  renderReview(); renderBrowse(); renderStats();
+  document.getElementById('deckSub').textContent = deck.length + ' cards · ' + dueCards().all.length + ' due';
+}
+function esc(s){ return (s||'').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])).replace(/\n/g,'<br>'); }
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ---------- Starter cards (Polish constitutional crisis) ---------- */
+function seedSamples(){
+  const s = [
+    ['In K 34/15, what did the Polish Constitutional Tribunal hold regarding the December 2015 judicial appointments?',
+     'That the Sejm of the previous term had validly elected three judges to seats falling vacant during its term, while the election of two judges to seats vacated in the new term was invalid — rendering the new Sejm’s purported re-election of all five constitutionally defective in part.',
+     'Trybunał Konstytucyjny, judgment of 3 December 2015, K 34/15.'],
+    ['What is the doctrinal significance of the "doubled judges" (sędziowie dublerzy) problem?',
+     'It denotes the seating of judges elected to posts already lawfully filled, the participation of whom in adjudication taints the tribunal’s composition and, on the prevailing view, deprives its rulings of the quality of judgments rendered by a court "established by law" within the meaning of Article 6(1) ECHR.',
+     'Cf. Xero Flor w Polsce sp. z o.o. v. Poland, App no 4907/18 (ECtHR, 7 May 2021).'],
+    ['What did the ECtHR decide in Xero Flor v. Poland (2021)?',
+     'That a Constitutional Tribunal panel including a judge elected to an already-occupied seat did not constitute a "tribunal established by law", thereby violating Article 6(1) of the Convention — the first Strasbourg ruling to scrutinise the Tribunal’s very composition.',
+     'Xero Flor w Polsce sp. z o.o. v. Poland, App no 4907/18 (ECtHR, 7 May 2021).'],
+    ['State the holding of CJEU Case C-204/21 (Commission v. Poland, "muzzle law").',
+     'That the disciplinary regime for judges and the restrictions on examining compliance with EU requirements of judicial independence breached EU law, the Court ordering interim measures and, upon non-compliance, a daily penalty payment against Poland.',
+     'Case C-204/21, Commission v. Poland, ECLI:EU:C:2023:442.'],
+    ['What is meant by "constitutional capture"?',
+     'The incremental subordination of nominally independent constitutional organs — the constitutional court foremost — to the governing majority through appointments, procedural manipulation and selective non-publication, such that the institution’s form is retained while its function as a check is hollowed out.',
+     ''],
+  ];
+  deck = s.map(x => newCard(x[0], x[1], x[2]));
+  save();
+}
+
+/* ---------- Boot ---------- */
+load();
+refreshAll();
+if ('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
