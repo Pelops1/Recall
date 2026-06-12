@@ -233,7 +233,7 @@ Another front;Another back;Another source"></textarea>
 
 <script>
 /* ---------- Storage ---------- */
-const BUILD = 3;
+const BUILD = 4;
 const KEY = 'recall.deck.v1';
 const SETKEY = 'recall.settings.v1';
 let deck = [];
@@ -244,7 +244,12 @@ function load(){
   try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(SETKEY)) || {}); } catch(e){}
   const today = new Date().toISOString().slice(0,10);
   if (settings.lastDay !== today){ settings.lastDay = today; settings.newToday = 0; saveSettings(); }
-  if (deck.length === 0) seedSamples();
+  // Seed the starter cards ONCE, on the first ever launch. After that we never
+  // auto-reseed — so deleting cards (even emptying the deck entirely) sticks.
+  if (!localStorage.getItem('recall.seeded')){
+    if (deck.length === 0) seedSamples();
+    localStorage.setItem('recall.seeded', '1');
+  }
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(deck)); }
 function saveSettings(){ localStorage.setItem(SETKEY, JSON.stringify(settings)); }
