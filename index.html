@@ -207,7 +207,7 @@ Another front;Another back;Another source"></textarea>
       <h2 class="vh">Danger zone</h2>
       <button class="btn danger" onclick="resetAll()">Delete all cards</button>
     </div>
-    <p class="hint" style="text-align:center;">Recall · personal spaced-repetition · data stored only on this device</p>
+    <p class="hint" style="text-align:center;">Recall · personal spaced-repetition · data stored only on this device · <b>build <span id="buildNo"></span></b></p>
   </section>
 </main>
 
@@ -233,6 +233,7 @@ Another front;Another back;Another source"></textarea>
 
 <script>
 /* ---------- Storage ---------- */
+const BUILD = 3;
 const KEY = 'recall.deck.v1';
 const SETKEY = 'recall.settings.v1';
 let deck = [];
@@ -536,8 +537,13 @@ function seedSamples(){
 /* ---------- Boot ---------- */
 load();
 refreshAll();
+document.getElementById('buildNo').textContent = BUILD;
 if ('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(()=>{});
 }
 </script>
 </body>
