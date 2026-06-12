@@ -1,5 +1,5 @@
 /* Recall service worker — network-first for the page, cache-first for assets */
-const CACHE = 'recall-v4';
+const CACHE = 'recall-v5';
 const ASSETS = [
   './',
   'index.html',

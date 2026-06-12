@@ -118,6 +118,12 @@
     font-size:14px; font-weight:600; opacity:0; transition:opacity .25s; pointer-events:none; z-index:50;
   }
   .toast.show{opacity:1;}
+  .backup-banner{display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;
+    background:var(--hard); color:#fff; padding:10px 14px; font-size:13px; font-weight:600; text-align:center;}
+  .backup-banner.show{display:flex;}
+  .backup-banner .bb-actions{display:flex; gap:8px;}
+  .backup-banner button{border:none; border-radius:8px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; background:#fff; color:var(--hard);}
+  .backup-banner button.ghost{background:transparent; color:#fff; border:1px solid rgba(255,255,255,.6);}
   .modal-overlay{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:100; padding:24px;}
   .modal-overlay.show{display:flex;}
   .modal{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:22px; max-width:340px; width:100%;}
@@ -134,6 +140,14 @@
   <h1>RECALL</h1>
   <div class="sub" id="deckSub">Spaced-repetition flashcards</div>
 </header>
+
+<div class="backup-banner" id="backupBanner">
+  <span id="backupMsg"></span>
+  <div class="bb-actions">
+    <button onclick="exportCards()">Back up now</button>
+    <button class="ghost" onclick="snoozeBackup()">Later</button>
+  </div>
+</div>
 
 <main>
   <!-- REVIEW -->
@@ -204,6 +218,14 @@ Another front;Another back;Another source"></textarea>
       <input type="text" id="newLimit" inputmode="numeric" style="width:90px;" onchange="setNewLimit()">
     </div>
     <div class="panel">
+      <h2 class="vh">Backup</h2>
+      <p class="hint" id="lastBackupLine">Last backup: never.</p>
+      <button class="btn" onclick="exportCards()">Back up now (download .txt)</button>
+      <p class="hint">On iPhone, tap <b>Save to Files → iCloud Drive</b> when the share sheet appears — that copy survives even if the app's local data is cleared.</p>
+      <label class="fl">Remind me to back up every (days)</label>
+      <input type="text" id="backupDays" inputmode="numeric" style="width:90px;" onchange="setBackupDays()">
+    </div>
+    <div class="panel">
       <h2 class="vh">Danger zone</h2>
       <button class="btn danger" onclick="resetAll()">Delete all cards</button>
     </div>
@@ -233,11 +255,11 @@ Another front;Another back;Another source"></textarea>
 
 <script>
 /* ---------- Storage ---------- */
-const BUILD = 4;
+const BUILD = 5;
 const KEY = 'recall.deck.v1';
 const SETKEY = 'recall.settings.v1';
 let deck = [];
-let settings = { newPerDay: 20, lastDay: '', newToday: 0 };
+let settings = { newPerDay: 20, lastDay: '', newToday: 0, lastBackup: 0, backupEveryDays: 7, snoozeUntil: 0 };
 
 function load(){
   try { deck = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ deck = []; }
@@ -463,8 +485,10 @@ function exportCards(){
   const blob = new Blob([text], {type:'text/plain'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'recall-backup.txt';
+  a.download = 'recall-backup-' + new Date().toISOString().slice(0,10) + '.txt';
   a.click();
+  settings.lastBackup = Date.now(); settings.snoozeUntil = 0; saveSettings();
+  updateBackupBanner(); renderStats();
   toast('Backup downloaded');
 }
 
@@ -475,10 +499,46 @@ function renderStats(){
   document.getElementById('stTotal').textContent = deck.length;
   document.getElementById('stNew').textContent = deck.filter(c=>c.reps===0 && c.due===0).length;
   document.getElementById('newLimit').value = settings.newPerDay;
+  document.getElementById('backupDays').value = settings.backupEveryDays;
+  const lb = document.getElementById('lastBackupLine');
+  if (lb){
+    if (!settings.lastBackup){ lb.textContent = 'Last backup: never.'; }
+    else {
+      const d = Math.floor(daysSinceBackup());
+      const when = new Date(settings.lastBackup).toLocaleDateString();
+      lb.textContent = 'Last backup: ' + when + (d === 0 ? ' (today).' : ' (' + d + ' day' + (d>1?'s':'') + ' ago).');
+    }
+  }
 }
 function setNewLimit(){
   const v = parseInt(document.getElementById('newLimit').value,10);
   if (!isNaN(v) && v>=0){ settings.newPerDay = v; saveSettings(); toast('Saved'); }
+}
+function setBackupDays(){
+  const v = parseInt(document.getElementById('backupDays').value,10);
+  if (!isNaN(v) && v>=1){ settings.backupEveryDays = v; saveSettings(); updateBackupBanner(); toast('Saved'); }
+}
+function daysSinceBackup(){
+  if (!settings.lastBackup) return Infinity;
+  return (Date.now() - settings.lastBackup) / 86400000;
+}
+function updateBackupBanner(){
+  const banner = document.getElementById('backupBanner');
+  const stale = daysSinceBackup() >= settings.backupEveryDays;
+  const snoozed = Date.now() < (settings.snoozeUntil || 0);
+  if (deck.length > 0 && stale && !snoozed){
+    const msg = settings.lastBackup
+      ? 'It has been a while since your last backup — your cards live only on this device.'
+      : 'You have never backed up — your cards live only on this device.';
+    document.getElementById('backupMsg').textContent = msg;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+}
+function snoozeBackup(){
+  settings.snoozeUntil = Date.now() + 86400000; // remind again tomorrow
+  saveSettings(); updateBackupBanner(); toast('Reminder snoozed for a day');
 }
 function resetAll(){
   confirmModal('Delete ALL cards permanently? This cannot be undone.', 'Delete all', () => {
@@ -506,7 +566,7 @@ function switchView(v){
   document.querySelector('main').scrollTop = 0;
 }
 function refreshAll(){
-  renderReview(); renderBrowse(); renderStats();
+  renderReview(); renderBrowse(); renderStats(); updateBackupBanner();
   document.getElementById('deckSub').textContent = deck.length + ' cards · ' + dueCards().all.length + ' due';
 }
 function esc(s){ return (s||'').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])).replace(/\n/g,'<br>'); }
@@ -543,6 +603,8 @@ function seedSamples(){
 load();
 refreshAll();
 document.getElementById('buildNo').textContent = BUILD;
+// Ask the browser to keep our storage from being evicted (honoured where supported).
+if (navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); }
 if ('serviceWorker' in navigator){
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
